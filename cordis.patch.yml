@@ -1,0 +1,3 @@
+- insert:
+    - id: auto-read-aloud
+      name: '@local/dsh-auto-read-aloud'
