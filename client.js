@@ -630,7 +630,7 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale', 'remote'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { zh, en }));
-        ctx.inject(['remote.readAloud'], (scope) => {
+        ctx.inject(['remote:readAloud'], (scope) => {
           const controller = createController(scope);
           scope.effect(() => () => { controller.dispose(); });
           scope.effect(() => {

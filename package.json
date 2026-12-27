@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-auto-read-aloud",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Adds independent Auto read aloud and Voice auto-send switches to the DSH composer.",
   "license": "MIT",
   "author": "MOZI-zd",
@@ -10,7 +10,7 @@
   },
   "keywords": ["deepseek-harness", "dsh", "plugin", "read-aloud", "voice"],
   "engines": {
-    "dsh": "^0.3.0-rc.4"
+    "dsh": "^0.4.0-rc.1"
   },
   "type": "module",
   "main": "index.js",

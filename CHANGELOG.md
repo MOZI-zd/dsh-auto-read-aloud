@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 — 2026-12-28
+
+- DSH 0.4.0-rc.1 compatibility: require `^0.4.0-rc.1` in `engines.dsh`.
+- Migrate the Read Aloud remote dependency from the legacy `remote.readAloud` association key to `remote:readAloud` (property access `ctx.remote.readAloud` is unchanged). The old dotted key was still accepted by 0.4.0-rc.1 with a compatibility shim but is planned for removal.
+- Re-verified the client slot registrations and both composer switches load on DSH 0.4.0-rc.1.
+
 ## 1.0.0 — 2026-12-23
 
 - Add the independent **自动朗读** switch: new completed assistant replies are read through the official DeepSeek cloud read-aloud service.

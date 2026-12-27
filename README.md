@@ -4,7 +4,7 @@ Adds two independent switches to the composer tool row. Both are off by default 
 
 ## Install
 
-Tested on DeepSeek Harness 0.3.0-rc.4 (`engines.dsh`: `^0.3.0-rc.4`).
+Tested on DeepSeek Harness 0.4.0-rc.1 (`engines.dsh`: `^0.4.0-rc.1`).
 
 1. In **Plugins**, enable the official **Voice input** and **Read aloud** bundles, then sign in to a DeepSeek account or configure an API key.
 2. Click **Add plugin** and enter the repository address `https://github.com/MOZI-zd/dsh-auto-read-aloud.git` (or an absolute path to this folder after downloading it). Install and enable the bundle.
@@ -44,4 +44,4 @@ This is a local DSH bundle. Its Host entry is an empty presence. The browser ent
 
 Auto read reuses the official `readAloud.plan` / `readAloud.synthesize` client APIs and plays the returned PCM through one Web Audio context, created and resumed by the switch click.
 
-Voice auto-send temporarily wraps the standard `inputActions.insertText` while its switch is on. When the official voice input inserts a successful transcript (its activity element is `data-voice-activity="transcribing"`), the wrapper validates the preconditions and calls `inputActions.submit()` after the draft state settles. It restores the original method when the switch is off or the component unmounts. The wrapper relies on the official voice-input DOM attribute and on DSH 0.3.0-rc.4's slot/action APIs; recheck it after a DSH upgrade.
+Voice auto-send temporarily wraps the standard `inputActions.insertText` while its switch is on. When the official voice input inserts a successful transcript (its activity element is `data-voice-activity="transcribing"`), the wrapper validates the preconditions and calls `inputActions.submit()` after the draft state settles. It restores the original method when the switch is off or the component unmounts. The wrapper relies on the official voice-input DOM attribute and on DSH 0.4.0-rc.1's slot/action APIs; recheck it after a DSH upgrade.
