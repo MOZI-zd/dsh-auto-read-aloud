@@ -40,6 +40,11 @@ window.__ModuleLoader__.load({
       'voice.reason.command': '原因：转写内容以 / 开头，可能是一条指令。',
       'voice.reason.busy': '原因：正在回复或已有消息在等待提交。',
       'voice.reason.other': '原因：输入状态发生变化，或当前不适合自动发送。',
+      'mode.auto': '切换：自动关闭',
+      'mode.manual': '切换：手动关闭',
+      'mode.a11y': '切换界面时自动关闭两个开关',
+      'mode.hint.auto': '当前：切换会话或离开聊天界面时，「自动朗读」和「语音自动发送」会自动关闭。点击改为手动关闭。',
+      'mode.hint.manual': '当前：切换会话或离开聊天界面时，两个开关保持原状，只有你手动点击开关才会关闭。点击改回自动关闭。刷新页面或重启 DSH 后，两个功能开关仍会恢复关闭。',
     };
     const en = {
       'toggle.label': 'Auto read aloud',
@@ -72,6 +77,11 @@ window.__ModuleLoader__.load({
       'voice.reason.command': 'Reason: the transcription begins with / and may be a command.',
       'voice.reason.busy': 'Reason: a reply is running or another message is waiting to be submitted.',
       'voice.reason.other': 'Reason: the input state changed or auto-send is not safe right now.',
+      'mode.auto': 'On leave: auto-off',
+      'mode.manual': 'On leave: manual off',
+      'mode.a11y': 'Turn both switches off automatically when switching views',
+      'mode.hint.auto': 'Current: changing sessions or leaving the chat view turns both switches off automatically. Click to use manual off.',
+      'mode.hint.manual': 'Current: changing sessions or leaving the chat view leaves both switches as they are; only clicking a switch turns it off. Click to use auto-off. A page reload or DSH restart still resets both feature switches to off.',
     };
 
     function createStore(initial) {
@@ -92,6 +102,22 @@ window.__ModuleLoader__.load({
         }
       }
       return { getSnapshot, subscribe, set };
+    }
+
+    function createCloseMode() {
+      const STORAGE_KEY = 'dsh-auto-read-aloud.close-mode';
+      let autoClose = true;
+      try { autoClose = window.localStorage.getItem(STORAGE_KEY) !== 'manual'; } catch {}
+      const store = createStore({ autoClose });
+      return {
+        store,
+        isAutoClose() { return store.getSnapshot().autoClose; },
+        toggle() {
+          const next = !store.getSnapshot().autoClose;
+          store.set({ autoClose: next });
+          try { window.localStorage.setItem(STORAGE_KEY, next ? 'auto' : 'manual'); } catch {}
+        },
+      };
     }
 
     function decodePcm(base64) {
@@ -138,7 +164,7 @@ window.__ModuleLoader__.load({
       return parts.join(' ') || 'unknown';
     }
 
-    function createController(ctx) {
+    function createController(ctx, closeMode) {
       const store = createStore({
         armedSessionId: null,
         baselineSeq: -1,
@@ -210,6 +236,7 @@ window.__ModuleLoader__.load({
       }
 
       function leave(sessionId) {
+        if (!closeMode.isAutoClose()) return;
         if (store.getSnapshot().armedSessionId === sessionId) disarm();
       }
 
@@ -482,7 +509,7 @@ window.__ModuleLoader__.load({
       };
     }
 
-    function createAutoSend() {
+    function createAutoSend(closeMode) {
       const store = createStore({ armedSessionId: null, notice: null, sent: 0 });
       let sentTimer = null;
       function clearSentTimer() {
@@ -516,7 +543,7 @@ window.__ModuleLoader__.load({
             if (store.getSnapshot().armedSessionId !== null && store.getSnapshot().sent > 0) store.set({ sent: 0 });
           }, 4000);
         },
-        leave(sessionId) { clear(sessionId); },
+        leave(sessionId) { if (closeMode.isAutoClose()) clear(sessionId); },
         clear,
       };
     }
@@ -626,12 +653,57 @@ window.__ModuleLoader__.load({
       };
     }
 
+    function makeCloseModeToggle(closeMode) {
+      return function AutoCloseModeToggle(props) {
+        const { t } = props;
+        const snapshot = React.useSyncExternalStore(closeMode.store.subscribe, closeMode.store.getSnapshot);
+        const auto = snapshot.autoClose;
+        const label = auto ? t('mode.auto') : t('mode.manual');
+        const hint = auto ? t('mode.hint.auto') : t('mode.hint.manual');
+        const style = {
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '4px',
+          height: '24px',
+          padding: '0 8px',
+          border: '1px solid var(--dsw-alias-border-l1)',
+          borderRadius: '999px',
+          background: 'transparent',
+          color: auto ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-label-secondary)',
+          fontFamily: 'inherit',
+          fontSize: '12px',
+          lineHeight: '1',
+          whiteSpace: 'nowrap',
+          cursor: 'pointer',
+        };
+        const dotStyle = {
+          display: 'inline-block',
+          width: '6px',
+          height: '6px',
+          borderRadius: '50%',
+          background: 'currentColor',
+          opacity: auto ? 1 : 0.45,
+        };
+        return h('button', {
+          type: 'button',
+          role: 'switch',
+          'aria-checked': auto,
+          'aria-label': t('mode.a11y'),
+          'data-auto-close-mode': auto ? 'auto' : 'manual',
+          title: hint,
+          onClick: () => closeMode.toggle(),
+          style,
+        }, h('span', { 'aria-hidden': true, style: dotStyle }), label);
+      };
+    }
+
     return {
       inject: ['slots', 'locale', 'remote'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { zh, en }));
         ctx.inject(['remote:readAloud'], (scope) => {
-          const controller = createController(scope);
+          const closeMode = createCloseMode();
+          const controller = createController(scope, closeMode);
           scope.effect(() => () => { controller.dispose(); });
           scope.effect(() => {
             const voiceActive = () => document.querySelector('[data-voice-activity="requesting"], [data-voice-activity="recording"], [data-voice-activity="transcribing"]') !== null;
@@ -654,8 +726,9 @@ window.__ModuleLoader__.load({
           });
           const Toggle = makeToggle(controller);
           const Probe = makeProbe(controller);
-          const autoSend = createAutoSend();
+          const autoSend = createAutoSend(closeMode);
           const AutoSendToggle = makeAutoSendToggle(autoSend);
+          const CloseModeToggle = makeCloseModeToggle(closeMode);
           scope.slots.inject('conversation.input.left', () => scope.slots.register({
             name: 'conversation.input.left',
             id: 'auto-read-aloud',
@@ -668,6 +741,12 @@ window.__ModuleLoader__.load({
             order: 31,
             locale: NS,
           }, AutoSendToggle));
+          scope.slots.inject('conversation.input.left', () => scope.slots.register({
+            name: 'conversation.input.left',
+            id: 'auto-close-mode',
+            order: 32,
+            locale: NS,
+          }, CloseModeToggle));
           scope.slots.inject('conversation.chat.assistant-actions', () => scope.slots.register({
             name: 'conversation.chat.assistant-actions',
             id: 'auto-read-aloud-probe',

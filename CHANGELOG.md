@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0 — 2026-12-29
+
+- Add a third composer selector: **切换：自动关闭** (default) / **切换：手动关闭**.
+- Automatic mode keeps the existing behavior: changing sessions or leaving the chat view turns both feature switches off.
+- Manual mode leaves both feature switches as they are when changing sessions or leaving the view, so they stay on until the user clicks them off. The preference is saved in localStorage and defaults to automatic; each feature still tracks one armed session at a time and both feature switches still reset to off after a page reload or DSH restart.
+- Verified in the live UI on 2026-12-29: with both feature switches on and the selector set to manual, going to Plugins and back kept both switches on; switching the selector to automatic and repeating the view change turned both off. The manual preference also survived the hot reload before being switched back to automatic.
+
 ## 1.1.0 — 2026-12-28
 
 - DSH 0.4.0-rc.1 compatibility: require `^0.4.0-rc.1` in `engines.dsh`.

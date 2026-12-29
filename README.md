@@ -1,6 +1,6 @@
 # Auto read-aloud and voice auto-send
 
-Adds two independent switches to the composer tool row. Both are off by default and reset to off after a page reload or DSH client reload.
+Adds two independent switches to the composer tool row, plus a small selector for their switch-off behavior. Both feature switches are off by default and reset to off after a page reload or DSH client reload. The selector chooses between **切换：自动关闭** (the default) and **切换：手动关闭**. In automatic mode, changing sessions or leaving the chat view turns both switches off. In manual mode, they stay as they are when you change sessions or leave the view — only clicking a feature switch turns it off. The selector preference is saved in browser localStorage; a page reload or DSH restart still resets the two feature switches themselves to off. Switching to another session with a feature still armed keeps that armed state for the original session only; switching the same feature on in another session replaces it (one armed session per feature).
 
 ## Install
 
@@ -16,7 +16,7 @@ Cloud speech recognition and synthesis are billed to the user's own DeepSeek acc
 
 When switched on, each new completed assistant reply in that session is read automatically through the enabled official read-aloud bundle. The reading uses DeepSeek cloud speech synthesis and is billed per submitted character. The official per-message Read aloud button remains available for manual playback.
 
-Only replies whose final message sequence is newer than the baseline captured at the switch click are read, so old messages are skipped. After a reading completes the switch briefly shows 已自动朗读 and then returns to 自动朗读：开. The plugin does not change the model, session log, or permissions. If the official read-aloud bundle is disabled or has no DeepSeek account/API key, auto read cannot work. Switching to another session disarms the switch.
+Only replies whose final message sequence is newer than the baseline captured at the switch click are read, so old messages are skipped. After a reading completes the switch briefly shows 已自动朗读 and then returns to 自动朗读：开. The plugin does not change the model, session log, or permissions. If the official read-aloud bundle is disabled or has no DeepSeek account/API key, auto read cannot work. With the default 切换：自动关闭 selector, switching to another session disarms the switch; with 切换：手动关闭 it stays armed for its original session until you click it off.
 
 Feasibility check on 2026-12-23: the switch was turned on from the composer and a completed reply was read to the end without any per-message click; the switch showed 已自动朗读 after completion. Turning the switch off returned it to 自动朗读：关.
 
