@@ -1,7 +1,7 @@
 {
   "name": "@local/dsh-auto-read-aloud",
-  "version": "1.3.0",
-  "description": "Adds independent Auto read aloud and Voice auto-send switches to the DSH composer.",
+  "version": "1.3.1",
+  "description": "Adds a Voice features menu for Auto read aloud, Voice auto-send, and switch-time close mode to the DSH composer.",
   "license": "MIT",
   "author": "MOZI-zd",
   "repository": {

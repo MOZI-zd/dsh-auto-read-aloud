@@ -116,6 +116,26 @@ window.__ModuleLoader__.load({
       return { getSnapshot, subscribe, set };
     }
 
+    // One linear scan per immutable Chat snapshot, shared by every selector call. A session switch
+    // can publish many snapshots while dozens of message probes exist; without the cache every
+    // probe rescans the whole node store on every publication (O(messages x nodes)).
+    const chatScanCache = new WeakMap();
+    function scanChatSnapshot(chat) {
+      const cached = chatScanCache.get(chat);
+      if (cached !== undefined) return cached;
+      let maxSeq = 0;
+      const seqByMessage = new Map();
+      for (const node of chat.nodes.values()) {
+        const finalNode = node && node.data && node.data.finalNode;
+        if (!finalNode || typeof finalNode.seq !== 'number') continue;
+        if (finalNode.seq > maxSeq) maxSeq = finalNode.seq;
+        if (finalNode.messageId !== undefined) seqByMessage.set(finalNode.messageId, finalNode.seq);
+      }
+      const result = { maxSeq, seqByMessage };
+      chatScanCache.set(chat, result);
+      return result;
+    }
+
     function createCloseMode() {
       const STORAGE_KEY = 'dsh-auto-read-aloud.close-mode';
       let autoClose = true;
@@ -425,7 +445,7 @@ window.__ModuleLoader__.load({
       }
 
       watchStatus();
-      return { store, toggle, observe, dispose, leave, interruptReadingForVoiceOrManual };
+      return { store, toggle, observe, dispose, leave, interruptReadingForVoiceOrManual, voiceActivityActive, manualReadingActive };
     }
 
     function makeToggle(controller) {
@@ -433,14 +453,7 @@ window.__ModuleLoader__.load({
         const { t, sessionId, useChat, useAccess } = props;
         const snapshot = React.useSyncExternalStore(controller.store.subscribe, controller.store.getSnapshot);
         const allowed = useAccess('readAloud/synthesize');
-        const baselineSeq = useChat((chat) => {
-          let max = 0;
-          for (const node of chat.nodes.values()) {
-            const finalNode = node && node.data && node.data.finalNode;
-            if (finalNode && typeof finalNode.seq === 'number' && finalNode.seq > max) max = finalNode.seq;
-          }
-          return max;
-        });
+        const baselineSeq = useChat((chat) => scanChatSnapshot(chat).maxSeq);
         React.useEffect(() => () => controller.leave(sessionId), [controller, sessionId]);
         const usable = allowed && snapshot.readiness === 'ready';
         const armed = snapshot.armedSessionId === sessionId;
@@ -506,14 +519,7 @@ window.__ModuleLoader__.load({
     function makeProbe(controller) {
       return function AutoReadAloudProbe(props) {
         const { sessionId, messageId, useChat } = props;
-        const seq = useChat((chat) => {
-          let found = -1;
-          for (const node of chat.nodes.values()) {
-            const finalNode = node && node.data && node.data.finalNode;
-            if (finalNode && finalNode.messageId === messageId && typeof finalNode.seq === 'number') found = finalNode.seq;
-          }
-          return found;
-        });
+        const seq = useChat((chat) => scanChatSnapshot(chat).seqByMessage.get(messageId) ?? -1);
         React.useEffect(() => {
           if (typeof seq === 'number' && seq >= 0) controller.observe(sessionId, messageId, seq);
         }, [controller, sessionId, messageId, seq]);
@@ -748,6 +754,33 @@ window.__ModuleLoader__.load({
           };
         }, [open]);
 
+        // Only watch for a competing voice action while auto-reading actually owns playback.
+        // The old document-wide observer ran for the whole app lifetime and scanned the DOM on
+        // every mutation, including every unrelated re-render while switching views.
+        const readingActive = readSnapshot.phase === 'loading' || readSnapshot.phase === 'playing';
+        React.useEffect(() => {
+          if (!readingActive) return undefined;
+          const onVoiceOrManualStart = () => {
+            if (controller.voiceActivityActive() || controller.manualReadingActive()) {
+              controller.interruptReadingForVoiceOrManual();
+            }
+          };
+          const observer = new MutationObserver(onVoiceOrManualStart);
+          observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-voice-activity'] });
+          const onDocumentClick = (event) => {
+            const target = event.target;
+            if (target instanceof Element && target.closest('button[data-read-aloud]')) {
+              controller.interruptReadingForVoiceOrManual();
+            }
+          };
+          document.addEventListener('click', onDocumentClick, true);
+          onVoiceOrManualStart();
+          return () => {
+            observer.disconnect();
+            document.removeEventListener('click', onDocumentClick, true);
+          };
+        }, [readingActive, controller]);
+
         const toggleOpen = () => {
           if (open) { setOpen(false); return; }
           const rect = buttonRef.current && buttonRef.current.getBoundingClientRect();
@@ -850,25 +883,6 @@ window.__ModuleLoader__.load({
           const closeMode = createCloseMode();
           const controller = createController(scope, closeMode);
           scope.effect(() => () => { controller.dispose(); });
-          scope.effect(() => {
-            const voiceActive = () => document.querySelector('[data-voice-activity="requesting"], [data-voice-activity="recording"], [data-voice-activity="transcribing"]') !== null;
-            let wasVoiceActive = voiceActive();
-            const observer = new MutationObserver(() => {
-              const active = voiceActive();
-              if (active && !wasVoiceActive) controller.interruptReadingForVoiceOrManual();
-              wasVoiceActive = active;
-            });
-            observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-voice-activity'] });
-            const onDocumentClick = (event) => {
-              const target = event.target;
-              if (target instanceof Element && target.closest('button[data-read-aloud]')) controller.interruptReadingForVoiceOrManual();
-            };
-            document.addEventListener('click', onDocumentClick, true);
-            return () => {
-              observer.disconnect();
-              document.removeEventListener('click', onDocumentClick, true);
-            };
-          });
           const Probe = makeProbe(controller);
           const autoSend = createAutoSend(closeMode);
           const VoiceMenu = makeVoiceMenu(controller, autoSend, closeMode);

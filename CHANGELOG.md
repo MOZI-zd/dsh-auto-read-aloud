@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1 — 2026-12-29
+
+- Performance: remove the always-on document-wide `MutationObserver` and capture click listener. Conflict detection (a voice recording starting or the official manual Read aloud control being clicked) now attaches only while auto-read is in `loading` or `playing` and disconnects as soon as playback stops.
+- Performance: cache the Chat node scan per immutable `ChatSnapshot` in a `WeakMap`. The voice-menu toggle and every assistant-action probe now share one linear scan per snapshot instead of each selector rescanning the node store on every publication (previously O(probes × nodes)).
+- No interface or feature change: the 语音功能 menu, 自动朗读, 语音自动发送, and 切换：自动关闭/手动关闭 keep their behaviour.
+- Verification on DSH 0.4.0-rc.1: after reload, the 语音功能 menu opened with 自动朗读, 语音自动发送 and 切换：手动关闭, and Escape closed it; a read-only React fiber check confirmed the live VoiceMenu contains the new conditional watcher code. In the current long session (51 turns, ~490 steps at test time, ~11,200 DOM nodes, 3.6 MB compressed session log), a temporary observer replicating the old always-on configuration recorded 79 callback invocations, 255 DOM mutation records and about 82 ms inside its global `querySelector` during one chat → Plugins → chat round trip while a reply was still streaming. Cloud TTS playback was not re-triggered during this verification to avoid additional billed synthesis.
+
 ## 1.3.0 — 2026-12-29
 
 - Replace the three separate composer pills with one compact voice menu trigger (`语音功能 · 关/开 ▾`).
