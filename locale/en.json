@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Auto read-aloud and voice auto-send",
-    "description": "Adds two independent switches to the composer tool row, both off by default. Auto read aloud reads each new completed assistant reply with DeepSeek cloud speech synthesis, billed per character. Voice auto-send submits a successful microphone transcription after you stop recording. It never starts or stops recording by itself and does not auto-send when the draft had content, the text is a command, or a reply is running. A third selector chooses between auto-off on view switch (default) and manual off; the choice is saved, while both feature switches still reset to off after a page reload or DSH restart."
+    "description": "Adds a single Voice features menu trigger to the composer tool row. Its popup groups three switches: Auto read aloud (DeepSeek cloud speech synthesis, billed per character), Voice auto-send (submits a successful microphone transcription after you stop recording), and the auto-off/manual-off-on-view-switch selector. Both feature switches stay off by default and reset to off after a page reload or DSH restart; the close-mode preference is saved."
   }
 }

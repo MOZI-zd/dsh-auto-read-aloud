@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0 — 2026-12-29
+
+- Replace the three separate composer pills with one compact voice menu trigger (`语音功能 · 关/开 ▾`).
+- Clicking the trigger opens a grouped popup with the three existing switches: 自动朗读, 语音自动发送, and 切换：自动关闭/手动关闭.
+- The popup is portaled to the document body, positioned above the trigger, closes by clicking outside or pressing Escape, and keeps the three controls mounted while hidden so their auto-send wrapper and session cleanup effects remain active.
+- Shorter mode labels and the grouped trigger keep all composer controls on one row.
+- Live UI check on 2026-12-29: the 语音功能 trigger opened the popup; toggling 自动朗读 inside changed both the row and the trigger from 关 to 开; clicking outside closed the popup; reopening retained the state; Escape closed the popup. The test switch was turned back off and the menu left closed.
+
 ## 1.2.0 — 2026-12-29
 
 - Add a third composer selector: **切换：自动关闭** (default) / **切换：手动关闭**.

@@ -45,6 +45,12 @@ window.__ModuleLoader__.load({
       'mode.a11y': '切换界面时自动关闭两个开关',
       'mode.hint.auto': '当前：切换会话或离开聊天界面时，「自动朗读」和「语音自动发送」会自动关闭。点击改为手动关闭。',
       'mode.hint.manual': '当前：切换会话或离开聊天界面时，两个开关保持原状，只有你手动点击开关才会关闭。点击改回自动关闭。刷新页面或重启 DSH 后，两个功能开关仍会恢复关闭。',
+      'panel.trigger': '语音功能',
+      'panel.on': '开',
+      'panel.off': '关',
+      'panel.aria': '语音功能菜单',
+      'panel.heading': '语音功能',
+      'panel.hint': '点击打开「自动朗读」「语音自动发送」和切换时的关闭方式设置。',
     };
     const en = {
       'toggle.label': 'Auto read aloud',
@@ -82,6 +88,12 @@ window.__ModuleLoader__.load({
       'mode.a11y': 'Turn both switches off automatically when switching views',
       'mode.hint.auto': 'Current: changing sessions or leaving the chat view turns both switches off automatically. Click to use manual off.',
       'mode.hint.manual': 'Current: changing sessions or leaving the chat view leaves both switches as they are; only clicking a switch turns it off. Click to use auto-off. A page reload or DSH restart still resets both feature switches to off.',
+      'panel.trigger': 'Voice features',
+      'panel.on': 'on',
+      'panel.off': 'off',
+      'panel.aria': 'Voice features menu',
+      'panel.heading': 'Voice features',
+      'panel.hint': 'Open the auto read-aloud, voice auto-send, and switch-time close mode settings.',
     };
 
     function createStore(initial) {
@@ -697,6 +709,139 @@ window.__ModuleLoader__.load({
       };
     }
 
+    function makeVoiceMenu(controller, autoSend, closeMode) {
+      const AutoReadToggle = makeToggle(controller);
+      const AutoSendToggle = makeAutoSendToggle(autoSend);
+      const CloseModeToggle = makeCloseModeToggle(closeMode);
+
+      return function VoiceMenu(props) {
+        const { t, sessionId, useDocumentPortal } = props;
+        const Portal = useDocumentPortal();
+        const readSnapshot = React.useSyncExternalStore(controller.store.subscribe, controller.store.getSnapshot);
+        const sendSnapshot = React.useSyncExternalStore(autoSend.store.subscribe, autoSend.store.getSnapshot);
+        const [open, setOpen] = React.useState(false);
+        const [position, setPosition] = React.useState({ left: 8, bottom: 8 });
+        const rootRef = React.useRef(null);
+        const buttonRef = React.useRef(null);
+        const panelRef = React.useRef(null);
+
+        React.useEffect(() => { setOpen(false); }, [sessionId]);
+        React.useEffect(() => {
+          if (!open) return undefined;
+          const onPointerDown = (event) => {
+            const target = event.target;
+            if (rootRef.current && rootRef.current.contains(target)) return;
+            if (panelRef.current && panelRef.current.contains(target)) return;
+            setOpen(false);
+          };
+          const onKeyDown = (event) => {
+            if (event.key === 'Escape') setOpen(false);
+          };
+          const onResize = () => setOpen(false);
+          document.addEventListener('pointerdown', onPointerDown, true);
+          document.addEventListener('keydown', onKeyDown, true);
+          window.addEventListener('resize', onResize);
+          return () => {
+            document.removeEventListener('pointerdown', onPointerDown, true);
+            document.removeEventListener('keydown', onKeyDown, true);
+            window.removeEventListener('resize', onResize);
+          };
+        }, [open]);
+
+        const toggleOpen = () => {
+          if (open) { setOpen(false); return; }
+          const rect = buttonRef.current && buttonRef.current.getBoundingClientRect();
+          if (rect) {
+            const width = Math.min(280, window.innerWidth - 24);
+            setPosition({
+              left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
+              bottom: Math.max(8, window.innerHeight - rect.top + 8),
+            });
+          }
+          setOpen(true);
+        };
+
+        const readOn = readSnapshot.armedSessionId === sessionId;
+        const sendOn = sendSnapshot.armedSessionId === sessionId;
+        const anyOn = readOn || sendOn;
+        const label = `${t('panel.trigger')} · ${anyOn ? t('panel.on') : t('panel.off')} ▾`;
+        const triggerStyle = {
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '4px',
+          height: '24px',
+          padding: '0 8px',
+          border: `1px solid ${open ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-border-l1)'}`,
+          borderRadius: '999px',
+          background: open ? 'var(--dsw-alias-bg-layer-2)' : 'transparent',
+          color: anyOn || open ? 'var(--dsw-alias-brand-primary)' : 'var(--dsw-alias-label-secondary)',
+          fontFamily: 'inherit',
+          fontSize: '12px',
+          lineHeight: '1',
+          whiteSpace: 'nowrap',
+          cursor: 'pointer',
+        };
+        const dotStyle = {
+          display: 'inline-block',
+          width: '6px',
+          height: '6px',
+          borderRadius: '50%',
+          background: 'currentColor',
+          opacity: anyOn ? 1 : 0.45,
+        };
+        const panelStyle = {
+          position: 'fixed',
+          left: `${position.left}px`,
+          bottom: `${position.bottom}px`,
+          zIndex: 1100,
+          display: open ? 'flex' : 'none',
+          flexDirection: 'column',
+          alignItems: 'stretch',
+          gap: '6px',
+          boxSizing: 'border-box',
+          width: 'min(280px, calc(100vw - 24px))',
+          maxHeight: 'calc(100dvh - 24px)',
+          overflowY: 'auto',
+          padding: '10px',
+          border: '1px solid var(--dsw-alias-border-l1)',
+          borderRadius: '12px',
+          background: 'var(--dsw-specific-menu, var(--dsw-alias-bg-overlay))',
+          boxShadow: 'var(--dsw-elevation-prominent, 0 8px 24px rgba(0, 0, 0, 0.2))',
+          color: 'var(--dsw-alias-label-primary)',
+          fontSize: '12px',
+        };
+        return h(React.Fragment, null,
+          h('span', { ref: rootRef, style: { display: 'inline-flex' } },
+            h('button', {
+              ref: buttonRef,
+              type: 'button',
+              'aria-haspopup': 'dialog',
+              'aria-expanded': open,
+              'aria-label': t('panel.aria'),
+              title: t('panel.hint'),
+              'data-voice-menu': anyOn ? 'on' : 'off',
+              onClick: toggleOpen,
+              style: triggerStyle,
+            }, h('span', { 'aria-hidden': true, style: dotStyle }), label)
+          ),
+          h(Portal, null,
+            h('div', {
+              ref: panelRef,
+              role: 'dialog',
+              'aria-label': t('panel.heading'),
+              'data-voice-menu-panel': open ? 'open' : 'closed',
+              style: panelStyle,
+            },
+              h('div', { style: { fontWeight: 600, color: 'var(--dsw-alias-label-primary)', padding: '2px 2px 4px' } }, t('panel.heading')),
+              h(AutoReadToggle, props),
+              h(AutoSendToggle, props),
+              h(CloseModeToggle, props)
+            )
+          )
+        );
+      };
+    }
+
     return {
       inject: ['slots', 'locale', 'remote'],
       apply(ctx) {
@@ -724,29 +869,15 @@ window.__ModuleLoader__.load({
               document.removeEventListener('click', onDocumentClick, true);
             };
           });
-          const Toggle = makeToggle(controller);
           const Probe = makeProbe(controller);
           const autoSend = createAutoSend(closeMode);
-          const AutoSendToggle = makeAutoSendToggle(autoSend);
-          const CloseModeToggle = makeCloseModeToggle(closeMode);
+          const VoiceMenu = makeVoiceMenu(controller, autoSend, closeMode);
           scope.slots.inject('conversation.input.left', () => scope.slots.register({
             name: 'conversation.input.left',
-            id: 'auto-read-aloud',
+            id: 'voice-menu',
             order: 30,
             locale: NS,
-          }, Toggle));
-          scope.slots.inject('conversation.input.left', () => scope.slots.register({
-            name: 'conversation.input.left',
-            id: 'voice-auto-send',
-            order: 31,
-            locale: NS,
-          }, AutoSendToggle));
-          scope.slots.inject('conversation.input.left', () => scope.slots.register({
-            name: 'conversation.input.left',
-            id: 'auto-close-mode',
-            order: 32,
-            locale: NS,
-          }, CloseModeToggle));
+          }, VoiceMenu));
           scope.slots.inject('conversation.chat.assistant-actions', () => scope.slots.register({
             name: 'conversation.chat.assistant-actions',
             id: 'auto-read-aloud-probe',

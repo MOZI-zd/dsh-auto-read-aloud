@@ -1,6 +1,8 @@
 # Auto read-aloud and voice auto-send
 
-Adds two independent switches to the composer tool row, plus a small selector for their switch-off behavior. Both feature switches are off by default and reset to off after a page reload or DSH client reload. The selector chooses between **切换：自动关闭** (the default) and **切换：手动关闭**. In automatic mode, changing sessions or leaving the chat view turns both switches off. In manual mode, they stay as they are when you change sessions or leave the view — only clicking a feature switch turns it off. The selector preference is saved in browser localStorage; a page reload or DSH restart still resets the two feature switches themselves to off. Switching to another session with a feature still armed keeps that armed state for the original session only; switching the same feature on in another session replaces it (one armed session per feature).
+Adds one compact **语音功能** menu trigger to the composer tool row. Its trigger shows `语音功能 · 关/开 ▾`; clicking it opens a popup grouped above the composer with three small controls: **自动朗读**, **语音自动发送**, and **切换：自动关闭 / 切换：手动关闭**. Click outside the popup or press Escape to close the popup; the three controls inside it keep their state.
+
+Both feature switches are off by default and reset to off after a page reload or DSH client reload. The selector chooses between **切换：自动关闭** (the default) and **切换：手动关闭**. In automatic mode, changing sessions or leaving the chat view turns both switches off. In manual mode, they stay as they are when you change sessions or leave the view — only clicking a feature switch turns it off. The selector preference is saved in browser localStorage; a page reload or DSH restart still resets the two feature switches themselves to off. Switching to another session with a feature still armed keeps that armed state for the original session only; switching the same feature on in another session replaces it (one armed session per feature).
 
 ## Install
 
@@ -8,7 +10,7 @@ Tested on DeepSeek Harness 0.4.0-rc.1 (`engines.dsh`: `^0.4.0-rc.1`).
 
 1. In **Plugins**, enable the official **Voice input** and **Read aloud** bundles, then sign in to a DeepSeek account or configure an API key.
 2. Click **Add plugin** and enter the repository address `https://github.com/MOZI-zd/dsh-auto-read-aloud.git` (or an absolute path to this folder after downloading it). Install and enable the bundle.
-3. Open a session. Two switches appear in the composer tool row: 自动朗读 and 语音自动发送. Turn on only what you need.
+3. Open a session. A single **语音功能** menu appears in the composer tool row. Click it to open the grouped 自动朗读, 语音自动发送 and 切换：自动关闭/手动关闭 switches. Turn on only what you need.
 
 Cloud speech recognition and synthesis are billed to the user's own DeepSeek account or API key. The plugin stores no credential.
 
@@ -40,7 +42,7 @@ Integration safeguards: while auto-read is loading or playing, starting a voice 
 
 ## Development
 
-This is a local DSH bundle. Its Host entry is an empty presence. The browser entry in `client.js` registers both switches in `conversation.input.left`, and a hidden probe in `conversation.chat.assistant-actions`, which exists only for a completed turn's closing assistant reply.
+This is a local DSH bundle. Its Host entry is an empty presence. The browser entry in `client.js` registers one voice menu in `conversation.input.left` and a hidden probe in `conversation.chat.assistant-actions`, which exists only for a completed turn's closing assistant reply. The menu popup is rendered through the standard `useDocumentPortal()` hook and positioned above its trigger; its three controls stay mounted while the popup is hidden so their effects (including the voice auto-send `insertText` wrapper and session-leave cleanup) remain active.
 
 Auto read reuses the official `readAloud.plan` / `readAloud.synthesize` client APIs and plays the returned PCM through one Web Audio context, created and resumed by the switch click.
 
